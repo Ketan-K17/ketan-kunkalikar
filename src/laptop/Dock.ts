@@ -23,6 +23,10 @@ const BASE_NARROW = 40;
 /** How much the icon under the pointer grows, and how quickly that falls off with distance (px). */
 const MAX_BOOST = 0.9;
 const SIGMA = 58;
+/** Icons are drawn this many times their resting size and scaled down, so they stay sharp when magnified. */
+export const DOCK_ZOOM = 1 + MAX_BOOST;
+/** How long the Dock eases into magnification before it follows the pointer directly (ms). */
+const EASE_IN_MS = 150;
 
 /** Icon size for a Dock of `count` tiles: smaller on a phone, and shrunk until every tile fits across the screen. */
 export function dockIconSize(count: number) {
@@ -32,7 +36,8 @@ export function dockIconSize(count: number) {
 
 /**
  * The dock. Magnification uses transforms only: the layout never changes, so there is no feedback between where
- * the pointer is and where the icons are. Each icon is shifted so neighbours make room for the grown ones.
+ * the pointer is and where the icons are. Each icon is shifted so neighbours make room for the grown ones. Updates
+ * are batched to one per frame, and the resting centres are measured once, when the pointer comes in.
  */
 export class Dock {
   readonly el: HTMLElement;
@@ -44,16 +49,34 @@ export class Dock {
   private magnify = true;
   /** Turned off from the Apple menu's Dock submenu. */
   allowMagnify = true;
+  private centres: number[] = [];
+  private pointerX: number | null = null;
+  private frame = 0;
+  private easing = 0;
 
   constructor() {
     this.bg = el('div', { class: 'mac-dock-bg' });
     this.row = el('div', { class: 'mac-dock-row' });
     this.el = el('div', { class: 'mac-dock' }, this.bg, this.row);
 
-    this.el.addEventListener('pointermove', (e) => {
-      if (e.pointerType === 'mouse' && this.magnify) this.layout(e.clientX);
+    this.el.style.setProperty('--dock-zoom', String(DOCK_ZOOM));
+    this.el.addEventListener('pointerenter', (e) => {
+      if (e.pointerType !== 'mouse' || !this.magnify) return;
+      this.measure();
+      // A tall hover zone over the grown icons, so the gaps between them don't count as leaving the Dock.
+      this.el.classList.add('hover');
+      this.el.classList.remove('tracking');
+      clearTimeout(this.easing);
+      this.easing = window.setTimeout(() => this.el.classList.add('tracking'), EASE_IN_MS);
     });
-    this.el.addEventListener('pointerleave', () => this.layout(null));
+    this.el.addEventListener('pointermove', (e) => {
+      if (e.pointerType === 'mouse' && this.magnify) this.schedule(e.clientX);
+    });
+    this.el.addEventListener('pointerleave', () => {
+      clearTimeout(this.easing);
+      this.el.classList.remove('hover', 'tracking');
+      this.schedule(null);
+    });
   }
 
   /** `left` are the apps, `right` come after the divider (minimised windows, trash). */
@@ -108,7 +131,8 @@ export class Dock {
       return item;
     };
     this.row.replaceChildren(...left.map(make), el('div', { class: 'mac-dock-sep' }), ...right.map(make));
-    this.layout(null);
+    this.centres = [];
+    this.layout(this.el.classList.contains('hover') ? this.pointerX : null);
   }
 
   bounce(id: string) {
@@ -124,14 +148,29 @@ export class Dock {
     return (id && this.items.get(id)?.getBoundingClientRect()) || this.el.getBoundingClientRect();
   }
 
+  /** Resting centres of the icons on screen. offsetLeft ignores transforms, so magnification doesn't skew them. */
+  private measure() {
+    const left = this.row.getBoundingClientRect().left;
+    this.centres = this.order.map((id) => {
+      const item = this.items.get(id)!;
+      return left + item.offsetLeft + item.offsetWidth / 2;
+    });
+  }
+
+  private schedule(pointerX: number | null) {
+    this.pointerX = pointerX;
+    this.frame ||= requestAnimationFrame(() => {
+      this.frame = 0;
+      this.layout(this.pointerX);
+    });
+  }
+
   private layout(pointerX: number | null) {
-    const box = this.row.getBoundingClientRect();
     const els = this.order.map((id) => this.items.get(id)!);
-    const grow = els.map((item) => {
+    if (pointerX !== null && this.centres.length !== els.length) this.measure();
+    const grow = els.map((_, i) => {
       if (pointerX === null) return 0;
-      // offsetLeft ignores transforms, so these are the resting centres.
-      const centre = box.left + item.offsetLeft + item.offsetWidth / 2;
-      const d = pointerX - centre;
+      const d = pointerX - this.centres[i];
       return MAX_BOOST * Math.exp(-(d * d) / (2 * SIGMA * SIGMA));
     });
     const extra = grow.map((g) => g * this.size);
@@ -142,10 +181,11 @@ export class Dock {
       const shift = -total / 2 + before + extra[i] / 2;
       before += extra[i];
       const icon = item.firstElementChild as HTMLElement;
-      icon.style.transform = `translateX(${shift.toFixed(1)}px) scale(${(1 + grow[i]).toFixed(3)})`;
+      icon.style.transform = `translateX(${shift.toFixed(1)}px) scale(${((1 + grow[i]) / DOCK_ZOOM).toFixed(4)})`;
       item.style.setProperty('--lift', `${extra[i].toFixed(1)}px`);
       item.classList.toggle('hot', grow[i] > 0.4);
     });
-    this.bg.style.transform = `scaleX(${(1 + total / Math.max(1, box.width)).toFixed(3)})`;
+    // Widened rather than stretched, so its rounded corners and border keep their shape.
+    this.bg.style.left = this.bg.style.right = `${(-total / 2).toFixed(1)}px`;
   }
 }

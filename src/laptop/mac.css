@@ -494,9 +494,13 @@
 .pref-sound-src.file { color: var(--accent); font-weight: 700; }
 
 /* ---------- Dock ---------- */
-.mac-dock { position: absolute; left: 50%; bottom: calc(4px + env(safe-area-inset-bottom)); transform: translateX(-50%); z-index: 2000; --dock-icon: 48px; }
+.mac-dock { position: absolute; left: 50%; bottom: calc(4px + env(safe-area-inset-bottom)); transform: translateX(-50%); z-index: 2000; --dock-icon: 48px; --dock-zoom: 1.9; --dock-ease: 0.15s ease-out; }
+/* While magnifying: the pointer stays "in" the Dock over the grown icons and the gaps between them. */
+.mac-dock.hover::before { content: ""; position: absolute; left: calc(var(--dock-icon) * -1.5); right: calc(var(--dock-icon) * -1.5); bottom: 0; height: calc(var(--dock-icon) * var(--dock-zoom) + 24px); }
+/* Once it has eased in, everything follows the pointer directly (Dock.ts adds .tracking). */
+.mac-dock.tracking { --dock-ease: 0s; }
 .mac-dock-bg {
-  position: absolute; left: 0; right: 0; bottom: 0; height: calc(var(--dock-icon) + 14px); border-radius: 9px;
+  position: absolute; left: 0; right: 0; bottom: 0; height: calc(var(--dock-icon) + 14px); border-radius: 9px; transition: left var(--dock-ease), right var(--dock-ease);
   background: var(--dock-bg); border: 1px solid rgba(255, 255, 255, 0.45);
   -webkit-backdrop-filter: blur(18px) saturate(160%); backdrop-filter: blur(18px) saturate(160%);
   box-shadow: 0 0 0 0.5px rgba(0, 0, 0, 0.35), inset 0 1px 0 rgba(255, 255, 255, 0.4), 0 6px 22px rgba(0, 0, 0, 0.3);
@@ -504,11 +508,18 @@
 .mac-root[data-scheme="dark"] .mac-dock-bg { border-color: rgba(255, 255, 255, 0.14); }
 .mac-dock-row { position: relative; display: flex; align-items: flex-end; gap: 6px; padding: 5px 8px 9px; }
 .mac-dock-item { position: relative; width: var(--dock-icon); height: var(--dock-icon); flex: none; touch-action: manipulation; }
-.mac-dock-icon { width: 100%; height: 100%; transform-origin: 50% 100%; will-change: transform; transition: transform 0.08s linear; }
-.mac-dock-art { width: 100%; height: 100%; filter: drop-shadow(0 2px 3px rgba(0, 0, 0, 0.35)); }
-.mac-dock-item:active .mac-dock-art { filter: drop-shadow(0 2px 3px rgba(0, 0, 0, 0.35)) brightness(0.6); }
+/* Drawn at full magnified size and scaled down (Dock.ts), so a grown icon is sharp rather than an enlarged bitmap.
+   Lengths inside it are multiplied by --dock-zoom to look the same once scaled. */
+.mac-dock-icon {
+  position: absolute; left: 50%; bottom: 0; width: calc(var(--dock-icon) * var(--dock-zoom)); height: calc(var(--dock-icon) * var(--dock-zoom));
+  margin-left: calc(var(--dock-icon) * var(--dock-zoom) / -2); transform-origin: 50% 100%; transform: scale(calc(1 / var(--dock-zoom)));
+  will-change: transform; transition: transform var(--dock-ease);
+  --dock-shadow: drop-shadow(0 calc(2px * var(--dock-zoom)) calc(3px * var(--dock-zoom)) rgba(0, 0, 0, 0.35));
+}
+.mac-dock-art { width: 100%; height: 100%; filter: var(--dock-shadow); }
+.mac-dock-item:active .mac-dock-art { filter: var(--dock-shadow) brightness(0.6); }
 .mac-dock-art.bounce { animation: mac-bounce 0.7s cubic-bezier(0.3, 0, 0.4, 1) 3; }
-@keyframes mac-bounce { 0%, 100% { transform: translateY(0); } 45% { transform: translateY(-26px); } 75% { transform: translateY(-3px); } }
+@keyframes mac-bounce { 0%, 100% { transform: translateY(0); } 45% { transform: translateY(calc(-26px * var(--dock-zoom))); } 75% { transform: translateY(calc(-3px * var(--dock-zoom))); } }
 .mac-dock-sep { width: 1px; height: calc(var(--dock-icon) - 4px); margin: 0 4px 2px; flex: none; align-self: flex-end; background: rgba(0, 0, 0, 0.3); box-shadow: 1px 0 0 rgba(255, 255, 255, 0.45); }
 .mac-dock-dot { position: absolute; left: 50%; bottom: -7px; width: 5px; height: 5px; margin-left: -2.5px; border-radius: 50%; background: radial-gradient(circle at 50% 40%, #fff, var(--acc-hi) 60%, var(--accent)); box-shadow: 0 0 4px var(--acc-hi); opacity: 0; }
 .mac-dock-dot.on { opacity: 1; }
@@ -635,8 +646,8 @@
 .mac-dock-thumb .mac-win.thumb { box-shadow: 0 0 0 0.5px rgba(0, 0, 0, 0.6), 0 4px 10px rgba(0, 0, 0, 0.4); -webkit-backdrop-filter: none; backdrop-filter: none; background-color: color-mix(in srgb, var(--accent) 10%, #e9ebe9); }
 .mac-root[data-scheme="dark"] .mac-dock-thumb .mac-win.thumb { background-color: #2b2d2b; }
 .thumb-frame { flex: 1; background: #525659; }
-.mac-dock-badge { position: absolute; right: 0; bottom: 0; width: 45%; height: 45%; filter: drop-shadow(0 1px 1px rgba(0, 0, 0, 0.5)); }
-.mac-dock-item.pressed .mac-dock-art, .mac-dock-item.drop .mac-dock-art { filter: drop-shadow(0 2px 3px rgba(0, 0, 0, 0.35)) brightness(0.6); }
+.mac-dock-badge { position: absolute; right: 0; bottom: 0; width: 45%; height: 45%; filter: drop-shadow(0 calc(1px * var(--dock-zoom)) calc(1px * var(--dock-zoom)) rgba(0, 0, 0, 0.5)); }
+.mac-dock-item.pressed .mac-dock-art, .mac-dock-item.drop .mac-dock-art { filter: var(--dock-shadow) brightness(0.6); }
 
 /* ---------- Desktop icons you can move ---------- */
 .mac-dicon.placed { position: absolute; }

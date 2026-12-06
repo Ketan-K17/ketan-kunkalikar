@@ -7,7 +7,7 @@ import { onSystemScheme, resolveLook } from './appearance';
 import { BootScreens, wait } from './Boot';
 import { Dashboard } from './Dashboard';
 import { DESKTOP, USER, type DesktopApp, type DesktopFile, type DesktopFolder, type DesktopNode } from './desktop';
-import { Dock, dockIconSize, type DockEntry } from './Dock';
+import { DOCK_ZOOM, Dock, dockIconSize, type DockEntry } from './Dock';
 import { el } from './dom';
 import { Expose } from './Expose';
 import { FinderView, DOUBLE_MS, type Loc } from './Finder';
@@ -1119,7 +1119,7 @@ export class MacScreen {
     const size = dockIconSize(left.length + minimized.length + 1);
     const right: DockEntry[] = [
       ...minimized
-        .map((w) => ({ id: `min:${w.id}`, label: w.title || w.app, icon: w.opts.icon, node: this.wm.thumbnail(w, size), onClick: () => this.wm.restore(w) })),
+        .map((w) => ({ id: `min:${w.id}`, label: w.title || w.app, icon: w.opts.icon, node: this.wm.thumbnail(w, size * DOCK_ZOOM), onClick: () => this.wm.restore(w) })),
       {
         id: 'trash',
         label: 'Trash',
