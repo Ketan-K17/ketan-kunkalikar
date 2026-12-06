@@ -1,4 +1,4 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, memo } from "react";
 import { useNavigate } from "react-router-dom";
 import { Menu, X, ExternalLink, Github, Linkedin, Mail, Book, GraduationCap, Award, FileText } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -6,7 +6,8 @@ import { Card, CardContent } from "@/components/ui/card";
 import ContactModal from "@/components/ContactModal";
 
 // Enhanced floating particle component with more dynamic movement
-const FloatingParticle = ({ delay = 0, duration = 20, size = 4 }: { delay?: number; duration?: number; size?: number }) => {
+// Memoized so the background's mousemove re-renders don't reach every particle.
+const FloatingParticle = memo(({ delay = 0, duration = 20, size = 4 }: { delay?: number; duration?: number; size?: number }) => {
   const [position, setPosition] = useState({ x: Math.random() * 100, y: Math.random() * 100 });
   const [direction, setDirection] = useState({ x: Math.random() > 0.5 ? 1 : -1, y: Math.random() > 0.5 ? 1 : -1 });
   
@@ -44,10 +45,10 @@ const FloatingParticle = ({ delay = 0, duration = 20, size = 4 }: { delay?: numb
       }}
     />
   );
-};
+});
 
 // Floating geometric shapes
-const FloatingShape = ({ delay = 0, shape = 'circle' }: { delay?: number; shape?: 'circle' | 'triangle' | 'square' }) => {
+const FloatingShape = memo(({ delay = 0, shape = 'circle' }: { delay?: number; shape?: 'circle' | 'triangle' | 'square' }) => {
   const [position, setPosition] = useState({ 
     x: Math.random() * 90, 
     y: Math.random() * 90,
@@ -89,11 +90,15 @@ const FloatingShape = ({ delay = 0, shape = 'circle' }: { delay?: number; shape?
       }}
     />
   );
-};
+});
 
 // Enhanced animated background component
 const AnimatedBackground = () => {
   const [mousePosition, setMousePosition] = useState({ x: 0, y: 0 });
+  // Picked once: new random sizes on every render made each particle resize (and restart its timer) on every mousemove.
+  const [particles] = useState(() =>
+    Array.from({ length: 30 }, (_, i) => ({ delay: i * 0.3, duration: 10 + Math.random() * 15, size: 1 + Math.random() * 8 }))
+  );
 
   useEffect(() => {
     const handleMouseMove = (e: MouseEvent) => {
@@ -137,13 +142,8 @@ const AnimatedBackground = () => {
       </div>
       
       {/* Enhanced floating particles with more variety */}
-      {Array.from({ length: 30 }).map((_, i) => (
-        <FloatingParticle
-          key={i}
-          delay={i * 0.3}
-          duration={10 + Math.random() * 15}
-          size={1 + Math.random() * 8}
-        />
+      {particles.map((p, i) => (
+        <FloatingParticle key={i} {...p} />
       ))}
       
       {/* Floating geometric shapes */}

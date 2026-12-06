@@ -158,6 +158,15 @@ export default function TearOff({ children }: { children: ReactNode }) {
       root.className = `tear-piece ${side}`;
       root.append(rim, clip);
       document.body.append(root);
+      // The clone's CSS animations (the old site's pulsing orbs and particles) restart from scratch and would repaint
+      // the whole half every frame; hold each one still where the page had it when it tore.
+      all.forEach((n, i) => {
+        const was = live[i].getAnimations();
+        n.getAnimations().forEach((a, k) => {
+          a.pause();
+          if (was[k]) a.currentTime = was[k].currentTime;
+        });
+      });
       return { root, rim, clip };
     };
     const left = make("left");

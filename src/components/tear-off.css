@@ -51,7 +51,8 @@ html.tear-locked, html.tear-locked body { overflow: hidden; }
 .tear-rim, .tear-clip { position: absolute; inset: 0; }
 .tear-rim { background: #efe9dc; }
 .tear-clip { overflow: hidden; background: #000; }
-.tear-copy { position: absolute; left: 0; }
+/* Its own layer, so reshaping the clip-path each frame of the rip only redraws the mask, not the whole page. */
+.tear-copy { position: absolute; left: 0; will-change: transform; }
 .tear-piece.left { transform-origin: 0 100%; }
 .tear-piece.right { transform-origin: 100% 100%; }
 .tear-piece.fade { transition: opacity 0.35s ease; opacity: 0; }

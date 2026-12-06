@@ -221,8 +221,10 @@ export class MacScreen {
     this.root.setAttribute('aria-hidden', 'false');
     this.root.classList.add('open');
     this.menubar.startClock();
-    this.music.wake();
-    void preloadSounds();
+    // Spotify and the sound files load once the torn page has fallen away and the desktop has assembled.
+    const settled = ready.then(() => wait(1200));
+    this.music.wake(settled);
+    void settled.then(() => preloadSounds());
     this.lastInput = performance.now();
     this.idleTimer = window.setInterval(() => this.checkIdle(), 5000);
     if (this.off) {

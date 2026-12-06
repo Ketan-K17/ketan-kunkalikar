@@ -266,15 +266,20 @@ export class MusicPlayer {
     this.el.style.top = `${y}px`;
   }
 
-  /** Called whenever the laptop opens: loads Spotify the first time (and retries if it failed before). */
-  wake() {
+  /**
+   * Called whenever the laptop opens: loads Spotify the first time (and retries if it failed before), once `settled`
+   * resolves, so its script and iframe don't compete with the opening animation.
+   */
+  wake(settled: Promise<unknown> = Promise.resolve()) {
     this.place();
     this.timer ||= window.setInterval(() => this.render(), 250);
     if (!this.started || (this.apiError && !this.ctl)) {
       this.started = true;
       this.apiError = false;
-      void this.connect();
-      this.describeHome();
+      void settled.then(() => {
+        void this.connect();
+        this.describeHome();
+      });
     }
   }
 
